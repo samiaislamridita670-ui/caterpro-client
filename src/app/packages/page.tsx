@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -108,7 +108,7 @@ export default function PackagesPage() {
                         <p><strong>Sample Menu:</strong><br />{(item.menu || []).join(" · ")}</p>
                         <div className="package-bottom">
                           <span className="price">৳{item.price.toLocaleString("en-BD")}<small> / person</small></span>
-                          <Link href="/login" className="btn btn-primary">Book Now</Link>
+                          <Link href={`/packages/${item._id}`} className="btn btn-primary">View Details</Link>
                         </div>
                       </div>
                     </article>
@@ -135,3 +135,4 @@ export default function PackagesPage() {
     </>
   );
 }
+
