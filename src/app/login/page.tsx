@@ -1,14 +1,32 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  async function handleGoogleLogin() {
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "https://caterpro-client-bay.vercel.app/auth/callback",
+        errorCallbackURL: "/login"
+      });
+
+      if (error) throw new Error(error.message);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Google login failed");
+      setLoading(false);
+    }
+  }
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -51,6 +69,15 @@ export default function LoginPage() {
           <Link href="/" className="logo">◉ Cater<span>Pro</span></Link>
           <h1>Welcome Back!</h1>
           <p>Login to your CaterPro account.</p>
+          <button
+            type="button"
+            className="btn btn-primary form-submit"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            style={{ marginBottom: 16, background: "#333" }}
+          >
+            Continue with Google
+          </button>
           <form onSubmit={handleSubmit}>
             <div className="form-group">
               <label>Email Address</label>

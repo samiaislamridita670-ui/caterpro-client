@@ -1,6 +1,12 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs",
-  "installCommand": "npm ci",
-  "buildCommand": "npm run build"
+    "buildCommand":  "npm run build",
+    "rewrites":  [
+                     {
+                         "destination":  "https://caterpro-server-amk3.onrender.com/api/auth/:path*",
+                         "source":  "/api/auth/:path*"
+                     }
+                 ],
+    "installCommand":  "npm ci",
+    "$schema":  "https://openapi.vercel.sh/vercel.json",
+    "framework":  "nextjs"
 }
