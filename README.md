@@ -30,13 +30,32 @@ The backend must be running (see `../server/README.md`).
 Sessions are stored client-side (`localStorage`) and sent as
 `Authorization: Bearer <token>`; the API enforces roles and ownership.
 
+## API URL handling
+
+Every page reads `process.env.NEXT_PUBLIC_API_URL` (fallback
+`http://localhost:5000`). It is inlined **at build time**, so:
+
+- local: `client/.env.local` (copy of `.env.example`)
+- Vercel: Project → Settings → Environment Variables →
+  `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com`
+  (Production **and** Preview), then redeploy.
+
+Only `NEXT_PUBLIC_*` values reach the browser — never put a secret there.
+
 ## Production build
 
 ```powershell
 $env:NEXT_TEST_WASM_DIR = (Resolve-Path "node_modules\@next\swc-wasm-nodejs").Path
-npm run build -- --webpack
+npm run build        # = next build --webpack
 npx tsc --noEmit     # type check
 ```
 
-> Note: this project pins the webpack builder with the WASM workaround required
-> in this environment (Next.js 16).
+> Note: the build pins the webpack builder with the WASM workaround required in
+> this environment (Next.js 16). On Vercel the command comes from `vercel.json`
+> (`npm run build`) and needs no WASM override — native SWC is available there.
+
+## Deploy (Vercel)
+
+See [`../DEPLOYMENT.md`](../DEPLOYMENT.md): import this folder as a project, set
+`NEXT_PUBLIC_API_URL`, deploy, then allow the Vercel origin in the API's
+`CLIENT_URL`. `vercel.json` pins the framework, install and build commands.
