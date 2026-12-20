@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -58,6 +58,22 @@ async function request(path: string, token: string, options: RequestInit = {}) {
   return result;
 }
 
+// One idempotency key per booking-form session. A double click, a browser
+// retry or a resubmit after a lost response reuses the same key, so the server
+// returns the booking it already created instead of a second one. The key is
+// regenerated every time the form is (re)opened, so changing the details and
+// submitting again still creates a genuinely new booking.
+function makeRequestId() {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Non-secure context: fall back to a random string
+  }
+  return `req-${Date.now()}-${Math.random().toString(16).slice(2, 12)}`;
+}
+
 export default function CustomerDashboard() {
   const [active, setActive] = useState("Overview");
   const [selectedBooking, setSelectedBooking] = useState<AnyData | null>(null);
@@ -77,6 +93,10 @@ export default function CustomerDashboard() {
   const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Idempotency key for the booking form. Kept in a ref (not state) so a rapid
+  // double click reads the same value, and rotated whenever the form is opened
+  // or a booking is accepted, so a fresh form always creates a new booking.
+  const requestIdRef = useRef("");
   const [payBanner, setPayBanner] = useState<{ kind: string; text: string } | null>(null);
   const [paying, setPaying] = useState(false);
 
@@ -156,6 +176,11 @@ export default function CustomerDashboard() {
     [packages, search]
   );
 
+  // Fresh idempotency key for each new booking form session
+  useEffect(() => {
+    if (active === "New Booking") requestIdRef.current = makeRequestId();
+  }, [active]);
+
   const completed = bookings.filter(
     (b) => String(b.status).toLowerCase() === "completed"
   ).length;
@@ -207,6 +232,7 @@ export default function CustomerDashboard() {
 
   async function createBooking(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return; // guard against a double click before re-render
     if (!bookingPackage || !eventDate || !location.trim() || guests < 1) {
       setError("Please complete all required booking fields.");
       return;
@@ -216,8 +242,11 @@ export default function CustomerDashboard() {
     setError("");
     setSuccess("");
 
+    if (!requestIdRef.current) requestIdRef.current = makeRequestId();
+    const idempotencyKey = requestIdRef.current;
+
     try {
-      await request("/api/bookings", token, {
+      const result = await request("/api/bookings", token, {
         method: "POST",
         body: JSON.stringify({
           packageId: bookingPackage,
@@ -225,10 +254,16 @@ export default function CustomerDashboard() {
           guests: Number(guests),
           location,
           notes,
+          requestId: idempotencyKey,
         }),
       });
 
-      setSuccess("Your booking request was submitted successfully!");
+      setSuccess(
+        result.duplicate
+          ? "This booking was already submitted — no duplicate was created."
+          : "Your booking request was submitted successfully!"
+      );
+      requestIdRef.current = makeRequestId();
       setBookingPackage("");
       setEventDate("");
       setGuests(50);
@@ -567,7 +602,7 @@ export default function CustomerDashboard() {
                 {payments.length === 0 ? <p>No payment records found.</p> : payments.map((p, i) => (
                   <div className="customer-payment-row" key={p._id || p.id || i}>
                     <div>
-                      <strong>{p.booking?.event || p.bookingId || "Booking Payment"}</strong>
+                      <strong>{p.booking?.packageName || p.booking?.event || p.bookingId || "Booking Payment"}</strong>
                       <small>
                         {dateText(p.createdAt || p.date)}
                         {p.tranId ? ` · Ref ${p.tranId}` : ""}

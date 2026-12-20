@@ -1,4 +1,5 @@
 ﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
 
 :root {
   --cream: #fbf8f2;
@@ -3123,4 +3124,5 @@ button { cursor: pointer; }
   .admin-management .admin-panel { padding: 16px; }
   .admin-report-row { flex-wrap: wrap; }
 }
+
 

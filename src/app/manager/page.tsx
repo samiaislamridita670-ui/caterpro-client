@@ -520,7 +520,7 @@ export default function ManagerDashboard() {
                     <tbody>
                       {payments.map((p, i) => (
                         <tr key={p._id || p.id || i}>
-                          <td>{p.transactionId || p._id || p.id || "Payment"}</td>
+                          <td>{p.tranId || p.transactionId || p.valId || "—"}</td>
                           <td>{p.bookingId || p.booking?.bookingId || "—"}</td>
                           <td>{money(p.amount || p.totalAmount)}</td>
                           <td>{p.status || "Pending"}</td>
@@ -531,7 +531,10 @@ export default function ManagerDashboard() {
                   </table>
                 </div>
                 {payments.length === 0 && <p>No payment records found.</p>}
-                <p style={{ marginTop: 16 }}>Online gateway payment verification is not configured yet.</p>
+                <p style={{ marginTop: 16 }}>
+                  Amounts are calculated on the server and confirmed against the
+                  SSLCommerz validation API before a booking is marked Paid.
+                </p>
               </section>
             )}
 
