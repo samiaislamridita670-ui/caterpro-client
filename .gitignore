@@ -35,6 +35,7 @@ yarn-error.log*
 !.env.example
 
 # backups (never committed)
+*.backup
 *.backup.*
 *.bak-*
 page.backup.tsx
