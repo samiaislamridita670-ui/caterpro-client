@@ -112,17 +112,22 @@ export default function ManagerDashboard() {
     setError("");
 
     try {
-      const [me, bookingData, packageData, paymentData] = await Promise.all([
+      const [me, bookingData, packageData] = await Promise.all([
         api("/api/auth/me", token),
         api("/api/bookings", token),
         api("/api/packages?limit=100", token),
-        api("/api/payments", token),
       ]);
 
       setUser(me.user || me.data?.user || me.data || me);
       setBookings(arr(bookingData, ["bookings", "results"]));
       setPackages(arr(packageData, ["packages", "results"]));
-      setPayments(arr(paymentData, ["payments", "transactions", "results"]));
+
+      try {
+        const paymentData = await api("/api/payments", token);
+        setPayments(arr(paymentData, ["payments", "transactions", "results"]));
+      } catch {
+        setPayments([]);
+      }
     } catch (e: Data) {
       setError(e.message || "Unable to load manager dashboard.");
     } finally {
@@ -611,3 +616,4 @@ function BookingTable({ bookings, onUpdate, busy }: {
     </div>
   );
 }
+
