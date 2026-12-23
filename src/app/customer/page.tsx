@@ -78,7 +78,7 @@ function makeRequestId() {
 
 export default function CustomerDashboard() {
   const [active, setActive] = useState("Overview");
-  const [selectedBooking, setSelectedBooking] = useState<AnyData | null>(null);
+  const [selectedBooking] = useState<AnyData | null>(null);
   const [search, setSearch] = useState("");
   const [bookingSearch, setBookingSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -708,6 +708,7 @@ function BookingList({ items, onSelect, onCancel, busy }: {
     </div>
   );
 }
+
 
 
 
