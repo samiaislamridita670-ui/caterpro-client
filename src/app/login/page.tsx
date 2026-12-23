@@ -17,7 +17,9 @@ export default function LoginPage() {
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "https://caterpro-client-bay.vercel.app/auth/callback",
+        // Origin-based so the same code works on localhost and any Vercel
+        // deployment (the callback page lives at /auth/callback).
+        callbackURL: `${window.location.origin}/auth/callback`,
         errorCallbackURL: "/login"
       });
 
@@ -93,7 +95,7 @@ export default function LoginPage() {
             </button>
           </form>
           <p style={{ textAlign: "center", marginTop: 25 }}>
-            Don't have an account? <Link href="/register" style={{ color: "var(--burgundy)", fontWeight: 700 }}>Create Account</Link>
+            Don&apos;t have an account? <Link href="/register" style={{ color: "var(--burgundy)", fontWeight: 700 }}>Create Account</Link>
           </p>
         </div>
       </main>
