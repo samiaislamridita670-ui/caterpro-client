@@ -39,35 +39,140 @@ const emptyPkgForm = () => ({
 });
 
 // Extract an array from the various API response shapes
-function pick(data: any, keys: string[]): any[] {
+function pick<T>(data: unknown, keys: string[]): T[] {
   if (!data) return [];
   if (Array.isArray(data)) return data;
+  const record = data as Record<string, unknown>;
   for (const key of keys) {
-    if (Array.isArray(data[key])) return data[key];
-    if (Array.isArray(data.data?.[key])) return data.data[key];
+    const value = record[key];
+    if (Array.isArray(value)) return value;
+    const nested = record.data as Record<string, unknown> | null | undefined;
+    const nestedValue = nested?.[key];
+    if (Array.isArray(nestedValue)) return nestedValue;
   }
-  if (Array.isArray(data.data)) return data.data;
+  if (Array.isArray(record.data)) return record.data;
   return [];
 }
 
-function money(value: any) {
+function money(value: unknown) {
   return `৳${Number(value || 0).toLocaleString("en-BD")}`;
 }
 
-function dateText(value: any) {
+function dateText(value: unknown) {
   if (!value) return "—";
-  const d = new Date(value);
+  const d = new Date(value as string | number | Date);
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString();
+}
+
+type ApiPayload = Record<string, unknown>;
+
+interface RequestOptions {
+  method?: string;
+  body?: string;
+  headers?: Record<string, string>;
+}
+
+interface CurrentUser {
+  name?: string;
+  email?: string;
+  role?: string;
+  active?: boolean;
+}
+
+interface AdminUser {
+  _id: string;
+  name: string;
+  email: string;
+  role?: string;
+  active?: boolean;
+  createdAt?: string;
+}
+
+interface StatsData {
+  revenue?: number;
+  bookings?: number;
+  packages?: number;
+  customers?: number;
+  managers?: number;
+  payments?: number;
+  paidPayments?: number;
+  pendingValue?: number;
+  recentBookings?: Booking[];
+  bookingsByStatus?: Record<string, number>;
+}
+
+interface Pkg {
+  _id: string;
+  name: string;
+  category?: string;
+  price?: number | string;
+  description?: string;
+  menu?: string[];
+  active?: boolean;
+}
+
+interface Booking {
+  _id: string;
+  status: string;
+  customerName?: string;
+  customerEmail?: string;
+  customer?: { name?: string; email?: string };
+  packageName?: string;
+  package?: { name?: string };
+  eventDate?: string;
+  guests?: number | string;
+  location?: string;
+  totalPrice?: number | string;
+}
+
+interface Payment {
+  _id: string;
+  bookingId?: string;
+  amount?: number;
+  method?: string;
+  status?: string;
+  createdAt?: string;
+}
+
+const card = "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm";
+
+function Stat({ title, amount, icon }: { title: string; amount: number | string; icon: string }) {
+  return (
+    <div className={card}>
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-gray-500">{title}</p>
+        <span className="rounded-xl bg-emerald-50 p-3 text-xl text-emerald-700">{icon}</span>
+      </div>
+      <p className="mt-4 text-3xl font-bold text-gray-900">{amount}</p>
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <div className="rounded-xl border border-dashed p-10 text-center text-gray-500">{text}</div>;
+}
+
+function Table({ headers, children }: { headers: string[]; children: React.ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-gray-200">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+          <tr>{headers.map((h: string) => <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">{children}</tbody>
+      </table>
+    </div>
+  );
 }
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState("Overview");
-  const [user, setUser] = useState<any>(null);
-  const [stats, setStats] = useState<any>(null);
-  const [users, setUsers] = useState<any[]>([]);
-  const [packages, setPackages] = useState<any[]>([]);
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
+  const [user, setUser] = useState<CurrentUser | null>(null);
+  const [stats, setStats] = useState<StatsData | null>(null);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [packages, setPackages] = useState<Pkg[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -76,14 +181,14 @@ export default function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [busy, setBusy] = useState(false);
   const [pkgError, setPkgError] = useState("");
-  const [editing, setEditing] = useState<any>(null); // package being edited
+  const [editing, setEditing] = useState<Pkg | null>(null); // package being edited
   const [form, setForm] = useState(emptyPkgForm());
 
   const token = typeof window !== "undefined"
     ? localStorage.getItem("caterpro_token")
     : null;
 
-  const request = useCallback(async (url: string, options: any = {}) => {
+  const request = useCallback(async (url: string, options: RequestOptions = {}): Promise<ApiPayload> => {
     const response = await fetch(`${API}${url}`, {
       ...options,
       headers: {
@@ -134,20 +239,21 @@ export default function AdminDashboard() {
           request("/api/payments")
         ]);
 
-      const currentUser = me.user || me;
+      const currentUser = (me.user || me) as CurrentUser;
       if (currentUser.role && currentUser.role !== "admin") {
         window.location.href = "/";
         return;
       }
 
       setUser(currentUser);
-      setStats(analytics.data || analytics || null);
-      setUsers(pick(userData, ["users"]));
-      setPackages(pick(packageData, ["packages"]));
-      setBookings(pick(bookingData, ["bookings"]));
-      setPayments(pick(paymentData, ["payments"]));
-    } catch (err: any) {
-      if (!silent) setError(err.message || "Unable to load dashboard");
+      setStats((analytics.data || analytics || null) as StatsData | null);
+      setUsers(pick<AdminUser>(userData, ["users"]));
+      setPackages(pick<Pkg>(packageData, ["packages"]));
+      setBookings(pick<Booking>(bookingData, ["bookings"]));
+      setPayments(pick<Payment>(paymentData, ["payments"]));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      if (!silent) setError(message || "Unable to load dashboard");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -155,7 +261,7 @@ export default function AdminDashboard() {
   }, [request, token]);
 
   useEffect(() => {
-    loadData();
+    queueMicrotask(() => { loadData(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -167,8 +273,9 @@ export default function AdminDashboard() {
     try {
       await action();
       if (successMessage) setNotice(successMessage);
-    } catch (err: any) {
-      setError(err.message || "Action failed");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      setError(message || "Action failed");
     } finally {
       setBusy(false);
     }
@@ -244,7 +351,7 @@ export default function AdminDashboard() {
     }, "Package created successfully!");
   }
 
-  function openEdit(pkg: any) {
+  function openEdit(pkg: Pkg) {
     setPkgError("");
     setEditing(pkg);
     setForm({
@@ -266,7 +373,7 @@ export default function AdminDashboard() {
     }
     setPkgError("");
     await run(async () => {
-      await request(`/api/packages/${editing._id}`, {
+      await request(`/api/packages/${(editing as Pkg)._id}`, {
         method: "PUT",
         body: JSON.stringify({
           ...form,
@@ -352,40 +459,10 @@ export default function AdminDashboard() {
       return acc;
     }, {} as Record<string, number>);
 
-  const card = "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm";
   const button = "rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
   const buttonGhost = "rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50";
   const input = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-emerald-600";
   const danger = "rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50";
-
-  function Stat({ title, amount, icon }: any) {
-    return (
-      <div className={card}>
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">{title}</p>
-          <span className="rounded-xl bg-emerald-50 p-3 text-xl text-emerald-700">{icon}</span>
-        </div>
-        <p className="mt-4 text-3xl font-bold text-gray-900">{amount}</p>
-      </div>
-    );
-  }
-
-  function Empty({ text }: { text: string }) {
-    return <div className="rounded-xl border border-dashed p-10 text-center text-gray-500">{text}</div>;
-  }
-
-  function Table({ headers, children }: any) {
-    return (
-      <div className="overflow-x-auto rounded-xl border border-gray-200">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-            <tr>{headers.map((h: string) => <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">{children}</tbody>
-        </table>
-      </div>
-    );
-  }
 
   function StatusBadge({ status }: { status: string }) {
     const styles: Record<string, string> = {
@@ -495,7 +572,7 @@ export default function AdminDashboard() {
               </div>
               {recentBookings.length === 0 ? <Empty text="No bookings available yet." /> : (
                 <Table headers={["Customer", "Package", "Event Date", "Guests", "Total", "Status"]}>
-                  {recentBookings.slice(0, 5).map((b: any, i: number) => (
+                  {recentBookings.slice(0, 5).map((b, i) => (
                     <tr key={b._id || i}>
                       <td className="px-4 py-3">{b.customerName || b.customer?.name || "Customer"}</td>
                       <td className="px-4 py-3">{b.packageName || b.package?.name || "—"}</td>
