@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local backup snapshots kept on disk (gitignored, not part of the app):
+    "**/*.backup.*",
   ]),
 ]);
 
