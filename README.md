@@ -18,17 +18,23 @@ The backend must be running (see `../server/README.md`).
 
 | Route | Who | Purpose |
 |-------|-----|---------|
-| `/` | public | Landing page |
-| `/packages` | public | Browse catering packages (live from the API) |
+| `/` | public | Landing page (featured packages live from the API) |
+| `/packages` | public | Browse catering packages (server-side search/filter/sort/pagination) |
+| `/packages/[id]` | public | Package details |
+| `/booking/[id]` | owner | Booking/quotation details (`GET /api/bookings/:id`, ownership enforced) |
 | `/about`, `/contact` | public | Static pages |
-| `/login`, `/register` | public | BetterAuth email/password entry |
-| `/customer` | customer | Bookings, packages, payments, profile |
-| `/manager` | manager | Own packages, booking requests, event progress, revenue |
+| `/login`, `/register` | public | BetterAuth email/password + Google entry |
+| `/auth/callback` | public | Google OAuth return path |
+| `/customer` | customer | Bookings (cancel included), packages, payments, profile |
+| `/manager` | manager | Own packages, booking requests, event progress, scoped payments |
 | `/admin` | admin | Users, packages, bookings, transactions, analytics |
 | `/assistant` | public | AI catering assistant chat (Gemini via backend) |
 
 Sessions are stored client-side (`localStorage`) and sent as
-`Authorization: Bearer <token>`; the API enforces roles and ownership.
+`Authorization: Bearer <token>`; the API enforces roles and ownership, and the
+`/manager` page additionally gates on the role returned by `/api/auth/me`.
+`/api/auth/*` is proxied to the backend by `vercel.json` (production) and
+`next.config.mjs` (local dev).
 
 ## API URL handling
 
@@ -59,3 +65,39 @@ npx tsc --noEmit     # type check
 See [`../DEPLOYMENT.md`](../DEPLOYMENT.md): import this folder as a project, set
 `NEXT_PUBLIC_API_URL`, deploy, then allow the Vercel origin in the API's
 `CLIENT_URL`. `vercel.json` pins the framework, install and build commands.
+
+<!-- CATERPRO ASSIGNMENT DETAILS -->
+
+## Project Purpose
+
+CaterPro is a catering service management platform that helps customers explore catering packages, make bookings, track event progress and manage their catering services online.
+
+**Live Website:** https://caterpro-client-bay.vercel.app
+
+## Key Features
+
+- Responsive home page and professional interface.
+- Browse catering packages and view package details, with server-side search,
+  category filter, price sorting and pagination.
+- User registration and login (email/password + Google sign-in).
+- Customer dashboard and booking management, including booking details page
+  and self-cancellation of pending bookings.
+- Catering manager dashboard with a role gate and package-ownership scoping.
+- Admin dashboard and platform management.
+- Booking status and event progress tracking.
+- Payment interface (SSLCommerz pay-after-completion flow).
+- AI-powered catering assistant.
+- Role-based access to protected dashboards.
+- Loading, empty and error states with a custom 404 page.
+
+## NPM Packages Used
+
+- `@next/swc-wasm-nodejs` — ^16.5.3
+- `better-auth` — ^1.7.30
+- `next` — 16.5.3
+- `react` — 19.3.1
+- `react-dom` — 19.3.1
+
+## Environment Configuration
+
+Set NEXT_PUBLIC_API_URL in .env.local for local development and in Vercel Environment Variables for production. Never place private API secrets in frontend environment variables.
