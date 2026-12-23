@@ -40,6 +40,13 @@ yarn-error.log*
 *.bak-*
 page.backup.tsx
 
+# stray backups and shell leftovers (kept on disk, never committed)
+*.before-*
+*.backup-*
+*.permission-backup
+/t =====*
+/tore Tailwind*
+
 # vercel
 .vercel
 
