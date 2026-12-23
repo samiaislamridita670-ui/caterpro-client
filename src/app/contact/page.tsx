@@ -19,13 +19,13 @@ export default function ContactPage() {
         <section className="page-hero">
           <span className="eyebrow">We Would Love to Hear From You</span>
           <h1>Contact Us</h1>
-          <p>Have a question or planning an event? Let's talk.</p>
+          <p>Have a question or planning an event? Let&apos;s talk.</p>
         </section>
         <section className="section">
           <div className="container split">
             <div>
               <span className="eyebrow">Get in Touch</span>
-              <h2 style={{font:"700 42px 'Playfair Display',serif"}}>Let's Make Your Event Special.</h2>
+              <h2 style={{font:"700 42px 'Playfair Display',serif"}}>Let&apos;s Make Your Event Special.</h2>
               <div className="info-card"><h3>☎ Phone</h3><p>+880 1700-000000</p></div>
               <div className="info-card" style={{marginTop:15}}><h3>✉ Email</h3><p>hello@caterpro.com</p></div>
               <div className="info-card" style={{marginTop:15}}><h3>⌖ Location</h3><p>Dhaka, Bangladesh</p></div>
