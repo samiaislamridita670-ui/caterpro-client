@@ -1,9 +1,11 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyData = any;
 
 function getArray(data: AnyData, keys: string[] = []) {
@@ -99,6 +101,7 @@ export default function CustomerDashboard() {
   const requestIdRef = useRef("");
   const [payBanner, setPayBanner] = useState<{ kind: string; text: string } | null>(null);
   const [paying, setPaying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const token =
     typeof window !== "undefined"
@@ -123,18 +126,24 @@ export default function CustomerDashboard() {
     setError("");
 
     try {
-      const [meResult, bookingResult, packageResult, paymentResult] =
-        await Promise.all([
-          request("/api/auth/me", token),
-          request("/api/bookings", token),
-          request("/api/packages?limit=100", token),
-          request("/api/payments", token),
-        ]);
+      const [meResult, bookingResult, packageResult] = await Promise.all([
+        request("/api/auth/me", token),
+        request("/api/bookings", token),
+        request("/api/packages?limit=100", token),
+      ]);
 
       setUser(meResult.user || meResult.data?.user || meResult.data || meResult);
       setBookings(getArray(bookingResult, ["bookings", "results"]));
       setPackages(getArray(packageResult, ["packages", "results"]));
-      setPayments(getArray(paymentResult, ["payments", "transactions", "results"]));
+
+      // Payment history is isolated to this customer on the server. It loads
+      // separately so a payments failure never blanks the whole dashboard.
+      try {
+        const paymentResult = await request("/api/payments", token);
+        setPayments(getArray(paymentResult, ["payments", "transactions", "results"]));
+      } catch {
+        setPayments([]);
+      }
     } catch (err: AnyData) {
       setError(err.message || "Could not load dashboard data.");
     } finally {
@@ -143,7 +152,7 @@ export default function CustomerDashboard() {
   }
 
   useEffect(() => {
-    loadDashboard();
+    void Promise.resolve().then(() => loadDashboard());
 
     // Payment gateway redirected back: show the callback result once
     const params = new URLSearchParams(window.location.search);
@@ -154,7 +163,7 @@ export default function CustomerDashboard() {
         failed: "The payment did not complete. No charge was confirmed — you can try again.",
         cancelled: "The payment was cancelled. No charge was made.",
       };
-      setPayBanner({ kind: payment, text: messages[payment] || "Payment status updated." });
+      queueMicrotask(() => setPayBanner({ kind: payment, text: messages[payment] || "Payment status updated." }));
       params.delete("payment");
       params.delete("tran_id");
       const query = params.toString();
@@ -227,6 +236,26 @@ export default function CustomerDashboard() {
     } catch (err: AnyData) {
       setError(err.message || "Could not start the payment.");
       setPaying(false);
+    }
+  }
+
+  // Cancel a Pending/Confirmed booking. The server checks ownership and
+  // state; the dashboard is refreshed from the API afterwards.
+  async function cancelBooking(booking: AnyData) {
+    const id = String(booking.id || booking._id || "");
+    if (!id || cancelling) return;
+    if (!window.confirm("Cancel this booking? This cannot be undone.")) return;
+    setCancelling(true);
+    setError("");
+    setSuccess("");
+    try {
+      await request(`/api/bookings/${id}/cancel`, token, { method: "PATCH" });
+      setSuccess("Your booking has been cancelled.");
+      await loadDashboard();
+    } catch (err: AnyData) {
+      setError(err.message || "Could not cancel this booking.");
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -312,10 +341,10 @@ export default function CustomerDashboard() {
   return (
     <main className="customer-shell">
       <aside className="customer-sidebar">
-        <a href="/" className="customer-brand">
+        <Link href="/" className="customer-brand">
           <span className="customer-brand-icon">C</span>
           <span>CaterPro<small>CUSTOMER PORTAL</small></span>
-        </a>
+        </Link>
 
         <p className="customer-menu-label">MY ACCOUNT</p>
 
@@ -353,7 +382,7 @@ export default function CustomerDashboard() {
             <h1>{active}</h1>
           </div>
           <div className="customer-top-actions">
-            <a href="/packages" className="customer-browse-link">Explore Packages ↗</a>
+            <Link href="/packages" className="customer-browse-link">Explore Packages ↗</Link>
             <button className="customer-notification" aria-label="Notifications">♧</button>
             <div className="customer-avatar">{initials}</div>
           </div>
@@ -401,7 +430,7 @@ export default function CustomerDashboard() {
                   <div>
                     <span className="customer-eyebrow">YOUR CATERPRO ACCOUNT</span>
                     <h2>Welcome back, {userName}! 👋</h2>
-                    <p>Let's make your next celebration unforgettable.</p>
+                    <p>Let&apos;s make your next celebration unforgettable.</p>
                   </div>
                   <button onClick={() => setActive("Browse Packages")}>Explore Packages ↗</button>
                 </section>
@@ -446,7 +475,7 @@ export default function CustomerDashboard() {
                           <span>{money(nextBooking.totalPrice)}</span>
                         </div>
                       </div>
-                      <button onClick={() => { setSelectedBooking(normalizeBooking(nextBooking)); setActive("Booking Details"); }}>View Details →</button>
+                      <button onClick={() => { window.location.href = `/booking/${encodeURIComponent(String(nextBooking._id || nextBooking.id || nextBooking.bookingId))}`; }}>View Details →</button>
                     </div>
                   ) : (
                     <p>No upcoming events yet. Explore packages to create your first booking.</p>
@@ -458,7 +487,7 @@ export default function CustomerDashboard() {
                     <div><h3>Recent Bookings</h3><p>Your latest catering reservations</p></div>
                     <button className="customer-text-button" onClick={() => setActive("My Bookings")}>View All →</button>
                   </div>
-                  <BookingList items={normalizedBookings.slice(0, 3)} onSelect={(booking) => { setSelectedBooking(booking); setActive("Booking Details"); }} />
+                  <BookingList items={normalizedBookings.slice(0, 3)} onSelect={(booking) => { window.location.href = `/booking/${encodeURIComponent(String(booking.id || booking._id))}`; }} onCancel={cancelBooking} busy={cancelling} />
                 </section>
               </>
             )}
@@ -547,7 +576,7 @@ export default function CustomerDashboard() {
                     ))}
                   </select>
                 </div>
-                <BookingList items={filteredBookings} onSelect={(booking) => { setSelectedBooking(booking); setActive("Booking Details"); }} />
+                <BookingList items={filteredBookings} onSelect={(booking) => { window.location.href = `/booking/${encodeURIComponent(String(booking.id || booking._id))}`; }} onCancel={cancelBooking} busy={cancelling} />
               </section>
             )}
 
@@ -643,9 +672,11 @@ export default function CustomerDashboard() {
   );
 }
 
-function BookingList({ items, onSelect }: {
+function BookingList({ items, onSelect, onCancel, busy }: {
   items: AnyData[];
   onSelect: (booking: AnyData) => void;
+  onCancel?: (booking: AnyData) => void;
+  busy?: boolean;
 }) {
   if (!items.length) {
     return <p style={{ padding: 16 }}>No bookings found. Explore packages to create your first booking.</p>;
@@ -662,9 +693,22 @@ function BookingList({ items, onSelect }: {
           </div>
           <strong className="customer-booking-amount">{money(b.amount)}</strong>
           <span className={`customer-badge ${String(b.status).toLowerCase().replaceAll(" ", "-")}`}>{b.status}</span>
+          {onCancel && ["Pending", "Confirmed"].includes(String(b.status)) && (
+            <button
+              onClick={() => onCancel(b)}
+              disabled={busy}
+              style={{ color: "#a33", fontWeight: 700 }}
+            >
+              {busy ? "Working..." : "Cancel"}
+            </button>
+          )}
           <button onClick={() => onSelect(b)}>Details →</button>
         </div>
       ))}
     </div>
   );
 }
+
+
+
+
