@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -25,6 +26,7 @@ const TRANSITIONS: Record<string, string[]> = {
   Cancelled: ["Cancelled", "Pending"],
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 function arr(data: Data, keys: string[] = []): Data[] {
@@ -83,6 +85,7 @@ export default function ManagerDashboard() {
   const [payments, setPayments] = useState<Data[]>([]);
   const [user, setUser] = useState<Data>(null);
   const [loading, setLoading] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,16 +115,27 @@ export default function ManagerDashboard() {
     setError("");
 
     try {
-      const [me, bookingData, packageData] = await Promise.all([
-        api("/api/auth/me", token),
+      // Role check first: only managers (and admins) may open this workspace.
+      // The API enforces the same rule server-side - this gate just keeps
+      // customers from staring at an empty panel.
+      const me = await api("/api/auth/me", token);
+      const userData = me.user || me.data?.user || me.data || me;
+      if (userData.role !== "manager" && userData.role !== "admin") {
+        setForbidden(true);
+        return;
+      }
+      setUser(userData);
+
+      const [bookingData, packageData] = await Promise.all([
         api("/api/bookings", token),
         api("/api/packages?limit=100", token),
       ]);
 
-      setUser(me.user || me.data?.user || me.data || me);
       setBookings(arr(bookingData, ["bookings", "results"]));
       setPackages(arr(packageData, ["packages", "results"]));
 
+      // Payments are scoped to this manager's bookings server-side; a failure
+      // here must not take down the rest of the dashboard.
       try {
         const paymentData = await api("/api/payments", token);
         setPayments(arr(paymentData, ["payments", "transactions", "results"]));
@@ -129,6 +143,12 @@ export default function ManagerDashboard() {
         setPayments([]);
       }
     } catch (e: Data) {
+      if (/login required|invalid or expired/i.test(String(e.message || ""))) {
+        localStorage.removeItem("caterpro_token");
+        localStorage.removeItem("caterpro_user");
+        window.location.href = "/login";
+        return;
+      }
       setError(e.message || "Unable to load manager dashboard.");
     } finally {
       setLoading(false);
@@ -136,7 +156,7 @@ export default function ManagerDashboard() {
   }
 
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(() => loadData());
   }, []);
 
   const normalized = useMemo(() => bookings.map(normalizeBooking), [bookings]);
@@ -288,10 +308,10 @@ export default function ManagerDashboard() {
   return (
     <main className="manager-shell">
       <aside className="manager-sidebar">
-        <a href="/" className="manager-brand">
+        <Link href="/" className="manager-brand">
           <span className="manager-brand-icon">C</span>
           <span>CaterPro<small>MANAGER PANEL</small></span>
-        </a>
+        </Link>
 
         <p className="manager-menu-label">WORKSPACE</p>
 
@@ -336,7 +356,21 @@ export default function ManagerDashboard() {
         {error && <div role="alert" style={{ background: "#fff0ed", color: "#a52b20", padding: 14, borderRadius: 10, marginBottom: 16 }}>{error}<button onClick={() => setError("")} style={{ float: "right" }}>✕</button></div>}
         {success && <div style={{ background: "#e9f8ed", color: "#176b45", padding: 14, borderRadius: 10, marginBottom: 16 }}>{success}<button onClick={() => setSuccess("")} style={{ float: "right" }}>✕</button></div>}
 
-        {loading ? (
+        {forbidden ? (
+          <section className="manager-panel manager-subpage" style={{ textAlign: "center", padding: "48px 24px" }}>
+            <h2>Access denied</h2>
+            <p style={{ margin: "12px auto 24px", maxWidth: 460, color: "#68766e" }}>
+              The manager workspace is reserved for catering managers. Your
+              account does not have access to this area.
+            </p>
+            <button
+              className="manager-accept"
+              onClick={() => { window.location.href = "/customer"; }}
+            >
+              Go to My Dashboard →
+            </button>
+          </section>
+        ) : loading ? (
           <section className="manager-panel manager-subpage"><p>Loading manager workspace...</p></section>
         ) : (
           <>
@@ -616,4 +650,7 @@ function BookingTable({ bookings, onUpdate, busy }: {
     </div>
   );
 }
+
+
+
 
