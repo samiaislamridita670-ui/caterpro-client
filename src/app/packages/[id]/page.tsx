@@ -8,10 +8,19 @@ import Footer from "@/components/Footer";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+type PackageDetail = {
+  name?: string;
+  category?: string;
+  price?: number;
+  image?: string;
+  description?: string;
+  menu?: string[];
+};
+
 export default function PackageDetailsPage() {
   const params = useParams();
   const id = String(params.id || "");
-  const [item, setItem] = useState<any>(null);
+  const [item, setItem] = useState<PackageDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
