@@ -1,30 +1,7 @@
 ﻿import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-
-const packages = [
-  {
-    name: "Wedding Celebration",
-    category: "WEDDING",
-    price: "৳850",
-    image: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=900",
-    description: "An elegant dining experience for your unforgettable wedding day."
-  },
-  {
-    name: "Corporate Events",
-    category: "CORPORATE",
-    price: "৳650",
-    image: "https://images.unsplash.com/photo-1511578314322-379afb476865?w=900",
-    description: "Professional catering for meetings, conferences and business events."
-  },
-  {
-    name: "Birthday Celebration",
-    category: "BIRTHDAY",
-    price: "৳500",
-    image: "https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=900",
-    description: "Delicious food and beautiful moments for special celebrations."
-  }
-];
+import FeaturedPackages from "@/components/FeaturedPackages";
 
 export default function Home() {
   return (
@@ -66,22 +43,7 @@ export default function Home() {
               <p>Our most requested menus, loved by hosts and guests alike.</p>
               <Link href="/packages" style={{color:"var(--burgundy)",fontWeight:700}}>View all packages →</Link>
             </div>
-            <div className="package-grid">
-              {packages.map(item => (
-                <article className="package-card" key={item.name}>
-                  <img className="package-image" src={item.image} alt={item.name}/>
-                  <div className="package-body">
-                    <span className="package-category">{item.category}</span>
-                    <h3>{item.name}</h3>
-                    <p>{item.description}</p>
-                    <div className="package-bottom">
-                      <span className="price">{item.price}<small> / person</small></span>
-                      <Link href="/packages" style={{color:"var(--burgundy)",fontWeight:700}}>Explore →</Link>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <FeaturedPackages />
           </div>
         </section>
 
