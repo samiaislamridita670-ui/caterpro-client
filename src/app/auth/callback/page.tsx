@@ -11,41 +11,36 @@ export default function AuthCallbackPage() {
 
     async function completeLogin() {
       try {
-        const result = await authClient.getSession({
-          fetchOptions: {
-            onSuccess: (ctx) => {
-              const token = ctx.response.headers.get("set-auth-token");
+        const result = await authClient.getSession();
 
-              if (token) {
-                localStorage.setItem("caterpro_token", token);
-              }
-            }
-          }
-        });
-
-        if (result.error || !result.data?.user) {
-          throw new Error("Could not verify Google session.");
+        if (result.error || !result.data?.user || !result.data?.session) {
+          throw new Error("Google session was not created. Please try again.");
         }
 
-        const token = localStorage.getItem("caterpro_token");
+        const token =
+          result.data.session.token ||
+          localStorage.getItem("caterpro_token");
 
         if (!token) {
           throw new Error("Authentication token was not received.");
         }
+
+        localStorage.setItem("caterpro_token", token);
 
         const response = await fetch(
           "https://caterpro-server-amk3.onrender.com/api/auth/me",
           {
             headers: {
               Authorization: `Bearer ${token}`
-            }
+            },
+            cache: "no-store"
           }
         );
 
         const data = await response.json();
 
         if (!response.ok || !data.user) {
-          throw new Error("Could not load CaterPro account.");
+          throw new Error(data.message || "Could not load CaterPro account.");
         }
 
         localStorage.setItem("caterpro_user", JSON.stringify(data.user));
