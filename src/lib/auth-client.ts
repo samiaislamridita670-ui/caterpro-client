@@ -2,8 +2,7 @@
 
 export const authClient = createAuthClient({
   baseURL:
-    typeof window !== "undefined" &&
-    window.location.hostname === "localhost"
-      ? "http://localhost:5000"
-      : "https://caterpro-server-amk3.onrender.com"
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "http://localhost:3000"
 });

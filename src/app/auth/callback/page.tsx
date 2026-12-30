@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -34,7 +34,7 @@ export default function AuthCallbackPage() {
         }
 
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/auth/me`,
+          "https://caterpro-server-amk3.onrender.com/api/auth/me",
           {
             headers: {
               Authorization: `Bearer ${token}`
