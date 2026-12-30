@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -36,6 +36,8 @@ export default function BookingDetailsPage() {
   const [error, setError] = useState("");
   const [role, setRole] = useState("customer");
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
 
   useEffect(() => {
     async function loadBooking() {
@@ -108,6 +110,47 @@ export default function BookingDetailsPage() {
     }
   }
 
+  async function handlePayNow() {
+    if (!booking || paying) return;
+
+    setPaying(true);
+    setPaymentError("");
+
+    try {
+      const token = localStorage.getItem("caterpro_token");
+
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+
+      const response = await fetch(`${API}/api/payments`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ bookingId: booking._id || booking.id || id })
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || "Could not start payment.");
+      }
+
+      const gatewayUrl = data.data?.gatewayUrl || data.gatewayUrl;
+
+      if (!gatewayUrl) {
+        throw new Error("Payment gateway did not return a redirect URL.");
+      }
+
+      window.location.href = gatewayUrl;
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : "Payment could not be started.");
+      setPaying(false);
+    }
+  }
   const money = (value: number | string | null | undefined) =>
     `৳${Number(value || 0).toLocaleString("en-BD")}`;
 
@@ -186,9 +229,27 @@ export default function BookingDetailsPage() {
             <p style={{ color: "#71685c", fontSize: 13, marginTop: 6 }}>Final booking amount recorded by CaterPro.</p>
           </div>
 
+          {paymentError && (
+            <p role="alert" style={{ color: "#a33", marginTop: 18 }}>{paymentError}</p>
+          )}
+
           <div style={{ marginTop: 24, display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button onClick={() => router.push(dashboardHref)} style={{ background: "#6b2737", color: "#fff", padding: "13px 22px", border: 0, borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>My Bookings</button>
-            <button onClick={() => window.print()} style={{ background: "#244b38", color: "#fff", padding: "13px 22px", border: 0, borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>Print Quotation</button>
+            <button onClick={() => window.print()} style={{ background: "#244b38", color: "#fff", padding: "13px 22px", border: 0, borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>Print Quotation</button>            {role === "customer" && status.toLowerCase() === "completed" && (
+              paymentStatus.toLowerCase() === "paid" ? (
+                <span style={{ background: "#e4f3e9", color: "#245c38", padding: "13px 22px", borderRadius: 8, fontWeight: 700 }}>
+                  Payment Complete ✓
+                </span>
+              ) : (
+                <button
+                  onClick={handlePayNow}
+                  disabled={paying}
+                  style={{ background: "#a17a43", color: "#fff", padding: "13px 22px", border: 0, borderRadius: 8, cursor: paying ? "wait" : "pointer", fontWeight: 700, opacity: paying ? 0.7 : 1 }}
+                >
+                  {paying ? "Connecting to SSLCommerz..." : `Pay ${money(total)} securely →`}
+                </button>
+              )
+            )}
             {role === "customer" && ["Pending", "Confirmed"].includes(status) && (
               <button
                 onClick={handleCancel}
