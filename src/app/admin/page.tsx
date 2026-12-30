@@ -449,8 +449,7 @@ export default function AdminDashboard() {
   const totalCustomers = stats?.customers ?? customers.length;
   const totalManagers = stats?.managers ?? managers.length;
 
-  const recentBookings =
-    stats?.recentBookings?.length ? stats.recentBookings : bookings.slice(0, 5);
+  const recentBookings = bookings.slice(0, 5);
 
   const statusBreakdown: Record<string, number> =
     stats?.bookingsByStatus ||
@@ -861,4 +860,5 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
 
