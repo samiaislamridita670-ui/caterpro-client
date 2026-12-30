@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API = "https://caterpro-server-amk3.onrender.com";
 
 const menus = [
   ["Overview", "◫"],
@@ -861,3 +861,4 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
