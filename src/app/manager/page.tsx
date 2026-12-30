@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API = "https://caterpro-server-amk3.onrender.com";
 
 const menu = [
   ["Overview", "◫"],
@@ -650,6 +650,7 @@ function BookingTable({ bookings, onUpdate, busy }: {
     </div>
   );
 }
+
 
 
 
